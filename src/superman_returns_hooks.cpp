@@ -12,9 +12,26 @@
 REX_EXTERN(__imp__sub_82112050);
 REX_HOOK_RAW(sub_82112050) {
   __imp__sub_82112050(ctx, base);
-  if (const uint32_t fps = sr_frame_presented()) {
-    REXLOG_INFO("fps {}.{:02}", fps / 100, fps % 100);
+  SRFrameReport report;
+  if (sr_frame_presented(&report)) {
+    REXLOG_INFO("fps {:.2f}, worst frame {:.1f} ms", report.fps, report.worst_ms);
   }
+}
+
+// Waits that only poll. See rust/src/pacing.rs.
+REX_MIDASM_HOOK(Idle, ()) {
+  sr_idle();
+}
+// sub_82720B50, the loop of the core, simulation, render and sound threads: no tick is due yet.
+REX_MIDASM_AT(Idle, 0x82720C28, before);
+// sub_82176300, the main thread: the game is still running.
+REX_MIDASM_AT(Idle, 0x82176328, before);
+
+// D3D waits for the GPU. Returns 0 when the wait is over or the GPU hangs.
+REX_EXTERN(__imp__sub_820F33E8);
+REX_HOOK_RAW(sub_820F33E8) {
+  sr_gpu_poll();
+  __imp__sub_820F33E8(ctx, base);
 }
 
 // XMA mixer (sub_826592F0), end of the loop over its streams. See rust/src/mixer.rs.

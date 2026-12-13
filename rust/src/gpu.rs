@@ -1,68 +1,124 @@
-//! Finds the graphics card, to pick the defaults that suit it.
+//! Finds the graphics cards, to render on the NVIDIA one and to pick the defaults that suit it.
 
 use crate::win;
+use std::ffi::c_void;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Vendor {
     Nvidia,
-    Amd,
-    Intel,
-    Unknown,
+    Other,
 }
 
-pub fn vendor_of(device_id: &str) -> Vendor {
-    let id = device_id.to_ascii_uppercase();
-    match id.split("VEN_").nth(1).and_then(|rest| rest.get(..4)) {
-        Some("10DE") => Vendor::Nvidia,
-        Some("1002") | Some("1022") => Vendor::Amd,
-        Some("8086") => Vendor::Intel,
-        _ => Vendor::Unknown,
+#[derive(Clone, Debug)]
+pub struct Adapter {
+    /// Position in the DXGI list, which is what `gpu.d3d12.adapter` takes.
+    pub index: u32,
+    pub vendor: Vendor,
+    pub video_memory: u64,
+    pub software: bool,
+}
+
+/// The NVIDIA card with the most video memory. Windows can list the integrated GPU of a laptop
+/// first, and the driver takes the first one by default.
+pub fn nvidia(adapters: &[Adapter]) -> Option<&Adapter> {
+    adapters
+        .iter()
+        .filter(|a| a.vendor == Vendor::Nvidia && !a.software)
+        .max_by_key(|a| (a.video_memory, std::cmp::Reverse(a.index)))
+}
+
+/// A COM object, released when dropped.
+struct Com(*mut *const *const c_void);
+
+impl Com {
+    /// # Safety
+    /// `slot` must be a method of the object's interface with the signature `F`.
+    unsafe fn method<F: Copy>(&self, slot: usize) -> F {
+        std::mem::transmute_copy(&*(*self.0).add(slot))
     }
 }
 
-/// The best card wins: a laptop lists its integrated GPU too, and the executable exports the
-/// symbols that make the driver pick the discrete one.
-pub fn best(vendors: impl IntoIterator<Item = Vendor>) -> Vendor {
-    let rank = |v: &Vendor| match v {
-        Vendor::Nvidia => 3,
-        Vendor::Amd => 2,
-        Vendor::Intel => 1,
-        Vendor::Unknown => 0,
-    };
-    vendors.into_iter().max_by_key(rank).unwrap_or(Vendor::Unknown)
+impl Drop for Com {
+    fn drop(&mut self) {
+        type Release = unsafe extern "system" fn(*mut *const *const c_void) -> u32;
+        unsafe { self.method::<Release>(2)(self.0) };
+    }
 }
 
-pub fn detect() -> Vendor {
-    best((0..32).map_while(|index| {
-        let mut device: win::DisplayDeviceW = unsafe { std::mem::zeroed() };
-        device.cb = std::mem::size_of::<win::DisplayDeviceW>() as u32;
-        let found = unsafe { win::EnumDisplayDevicesW(std::ptr::null(), index, &mut device, 0) };
-        (found != 0).then(|| {
-            if device.state_flags & win::DISPLAY_DEVICE_MIRRORING_DRIVER != 0 {
-                Vendor::Unknown
-            } else {
-                vendor_of(&win::narrow(&device.device_id))
-            }
-        })
-    }))
+pub fn adapters() -> Vec<Adapter> {
+    type EnumAdapters1 = unsafe extern "system" fn(
+        *mut *const *const c_void,
+        u32,
+        *mut *mut *const *const c_void,
+    ) -> i32;
+    type GetDesc1 =
+        unsafe extern "system" fn(*mut *const *const c_void, *mut win::DxgiAdapterDesc1) -> i32;
+    const ENUM_ADAPTERS1: usize = 12;
+    const GET_DESC1: usize = 10;
+
+    let mut factory = std::ptr::null_mut();
+    if unsafe { win::CreateDXGIFactory1(&win::IID_IDXGI_FACTORY1, &mut factory) } < 0 {
+        return Vec::new();
+    }
+    let factory = Com(factory.cast());
+    let mut list = Vec::new();
+    for index in 0..16 {
+        let mut adapter = std::ptr::null_mut();
+        if unsafe { factory.method::<EnumAdapters1>(ENUM_ADAPTERS1)(factory.0, index, &mut adapter) }
+            < 0
+        {
+            break;
+        }
+        let adapter = Com(adapter);
+        let mut desc: win::DxgiAdapterDesc1 = unsafe { std::mem::zeroed() };
+        if unsafe { adapter.method::<GetDesc1>(GET_DESC1)(adapter.0, &mut desc) } < 0 {
+            continue;
+        }
+        list.push(Adapter {
+            index,
+            vendor: if desc.vendor_id == 0x10DE { Vendor::Nvidia } else { Vendor::Other },
+            video_memory: desc.dedicated_video_memory as u64,
+            software: desc.flags & win::DXGI_ADAPTER_FLAG_SOFTWARE != 0,
+        });
+    }
+    list
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn reads_the_vendor_from_the_device_id() {
-        assert_eq!(vendor_of(r"PCI\VEN_10DE&DEV_25AC&SUBSYS_0"), Vendor::Nvidia);
-        assert_eq!(vendor_of(r"pci\ven_8086&dev_46a3"), Vendor::Intel);
-        assert_eq!(vendor_of(r"PCI\VEN_1002&DEV_73BF"), Vendor::Amd);
-        assert_eq!(vendor_of(r"ROOT\BasicRender"), Vendor::Unknown);
-        assert_eq!(vendor_of("VEN_1"), Vendor::Unknown);
+    fn adapter(index: u32, vendor: Vendor, video_memory: u64) -> Adapter {
+        Adapter { index, vendor, video_memory, software: false }
     }
 
     #[test]
-    fn prefers_the_discrete_card_of_a_laptop() {
-        assert_eq!(best([Vendor::Intel, Vendor::Nvidia]), Vendor::Nvidia);
-        assert_eq!(best([]), Vendor::Unknown);
+    fn picks_the_nvidia_card_behind_the_integrated_gpu() {
+        let list = [adapter(0, Vendor::Other, 128 << 20), adapter(1, Vendor::Nvidia, 6 << 30)];
+        assert_eq!(nvidia(&list).unwrap().index, 1);
+    }
+
+    #[test]
+    fn picks_the_largest_of_several_nvidia_cards() {
+        let list = [
+            adapter(0, Vendor::Nvidia, 6 << 30),
+            adapter(1, Vendor::Nvidia, 12 << 30),
+            adapter(2, Vendor::Nvidia, 12 << 30),
+        ];
+        assert_eq!(nvidia(&list).unwrap().index, 1);
+    }
+
+    #[test]
+    fn no_nvidia_card() {
+        assert!(nvidia(&[adapter(0, Vendor::Other, 8 << 30)]).is_none());
+        assert!(nvidia(&[]).is_none());
+    }
+
+    #[test]
+    fn lists_the_cards_of_this_machine() {
+        // Windows always has at least its software adapter.
+        let list = adapters();
+        assert!(!list.is_empty());
+        assert!(list.windows(2).all(|pair| pair[0].index < pair[1].index));
     }
 }

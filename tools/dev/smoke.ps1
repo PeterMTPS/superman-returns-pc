@@ -2,9 +2,10 @@
 Runs the port in a window, presses keys and takes screenshots on a schedule, then closes it.
   smoke.ps1 -Seconds 60 -Shots 10,20,40 -Keys "25:Return,30:Space,35:W*2000" [-Extra "--log.level=debug"]
 Keys are only sent while the game window is in the foreground.
+-Measure "90,120" also records CPU time per thread and the GPU load at those times (profile.txt).
 #>
 param([int]$Seconds = 40, [string]$Shots = "15,30", [string]$Keys = '', [string]$Config = 'Release',
-      [string]$Extra = '', [string]$Name = 'smoke')
+      [string]$Extra = '', [string]$Name = 'smoke', [string]$Measure = '', [int]$Window = 10)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
 $out = Join-Path $root "logs\$Name"; New-Item -ItemType Directory -Force $out | Out-Null
@@ -30,6 +31,9 @@ $exe = Join-Path $root "out\build\win-amd64\$Config\superman_returns.exe"
 $a = @('--ui.fullscreen=false', "--app.log_root=$out") + ($Extra -split ' ' | Where-Object { $_ })
 $p = Start-Process $exe -ArgumentList ($a | ForEach-Object { '"' + $_ + '"' }) -PassThru -WorkingDirectory (Split-Path $exe) -RedirectStandardError "$out\stderr.txt" -RedirectStandardOutput "$out\stdout.txt"
 [void]$p.Handle
+if ($Measure) {
+  Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\profile.ps1`"", '-At', "`"$Measure`"", '-Window', $Window, '-Out', "`"$out`""
+}
 $events = @()
 foreach ($s in ($Shots -split "," | ForEach-Object { [int]$_ })) { $events += [pscustomobject]@{T=[double]$s; K='shot'; V=$s; H=0} }
 foreach ($k in ($Keys -split ',' | Where-Object { $_ })) {

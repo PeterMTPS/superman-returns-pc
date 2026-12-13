@@ -5,6 +5,7 @@ mod driver_patch;
 mod frame_stats;
 mod gpu;
 mod mixer;
+mod pacing;
 mod settings;
 mod win;
 
@@ -25,7 +26,8 @@ pub type SettingSink = extern "C" fn(
 /// override them.
 #[no_mangle]
 pub extern "C" fn sr_default_settings(sink: SettingSink, user: *mut c_void) {
-    for (name, value) in settings::defaults(gpu::detect(), settings::find_game_root()) {
+    let adapters = gpu::adapters();
+    for (name, value) in settings::defaults(gpu::nvidia(&adapters), settings::find_game_root()) {
         sink(user, name.as_ptr().cast(), name.len(), value.as_ptr().cast(), value.len());
     }
 }
@@ -37,11 +39,31 @@ pub extern "C" fn sr_patch_graphics_driver() -> i32 {
     driver_patch::fix_depth_only_shader() as i32
 }
 
-/// Counts one frame presented by the game. Returns the frame rate in hundredths once per interval,
-/// and 0 in between.
+/// Counts one frame presented by the game. Returns true once per interval, with `report` filled.
+///
+/// # Safety
+/// `report` must be writable.
 #[no_mangle]
-pub extern "C" fn sr_frame_presented() -> u32 {
-    frame_stats::tick()
+pub unsafe extern "C" fn sr_frame_presented(report: *mut frame_stats::Report) -> bool {
+    match frame_stats::tick() {
+        Some(r) => {
+            report.write(r);
+            true
+        }
+        None => false,
+    }
+}
+
+/// A game thread has nothing to do before the next step of the game clock.
+#[no_mangle]
+pub extern "C" fn sr_idle() {
+    pacing::nap();
+}
+
+/// The render thread polls the GPU once more.
+#[no_mangle]
+pub extern "C" fn sr_gpu_poll() {
+    pacing::gpu_poll();
 }
 
 static MIXER: LazyLock<Mutex<mixer::Mixer>> = LazyLock::new(Default::default);

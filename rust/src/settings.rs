@@ -1,11 +1,12 @@
 //! The port's default settings. Names are from the ReXGlue settings reference.
 
-use crate::gpu::Vendor;
+use crate::gpu::Adapter;
 use std::path::{Path, PathBuf};
 
 pub type Setting = (&'static str, String);
 
-pub fn defaults(vendor: Vendor, game_root: Option<PathBuf>) -> Vec<Setting> {
+/// `nvidia` is the NVIDIA card to render on, if there is one.
+pub fn defaults(nvidia: Option<&Adapter>, game_root: Option<PathBuf>) -> Vec<Setting> {
     let mut list: Vec<Setting> = Vec::new();
     let mut set = |name, value: &str| list.push((name, value.to_owned()));
 
@@ -20,7 +21,8 @@ pub fn defaults(vendor: Vendor, game_root: Option<PathBuf>) -> Vec<Setting> {
     // Render target views instead of rasterizer ordered views, which are far slower.
     set("gpu.d3d12.render_target_path", "rtv");
 
-    if vendor == Vendor::Nvidia {
+    if let Some(card) = nvidia {
+        set("gpu.d3d12.adapter", &card.index.to_string());
         // Interpolated alpha differs in the last bits between passes on NVIDIA, which makes alpha
         // tested surfaces such as the trees flicker.
         set("gpu.d3d12.use_fuzzy_alpha_epsilon", "true");
@@ -47,6 +49,10 @@ fn find_game_root_from(folder: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gpu::Vendor;
+
+    const CARD: Adapter =
+        Adapter { index: 1, vendor: Vendor::Nvidia, video_memory: 6 << 30, software: false };
 
     fn value<'a>(list: &'a [Setting], name: &str) -> Option<&'a str> {
         list.iter().find(|s| s.0 == name).map(|s| s.1.as_str())
@@ -54,8 +60,8 @@ mod tests {
 
     #[test]
     fn every_card_gets_the_depth_fix() {
-        for vendor in [Vendor::Nvidia, Vendor::Amd, Vendor::Intel, Vendor::Unknown] {
-            let list = defaults(vendor, None);
+        for card in [None, Some(&CARD)] {
+            let list = defaults(card, None);
             assert_eq!(value(&list, "gpu.xenos.depth_float24_convert_in_pixel_shader"), Some("true"));
             assert_eq!(value(&list, "title.game_root"), None);
         }
@@ -63,9 +69,13 @@ mod tests {
 
     #[test]
     fn only_nvidia_gets_the_nvidia_profile() {
-        let name = "gpu.d3d12.use_fuzzy_alpha_epsilon";
-        assert_eq!(value(&defaults(Vendor::Nvidia, None), name), Some("true"));
-        assert_eq!(value(&defaults(Vendor::Amd, None), name), None);
+        let (with, without) = (defaults(Some(&CARD), None), defaults(None, None));
+        for (name, expected) in
+            [("gpu.d3d12.adapter", "1"), ("gpu.d3d12.use_fuzzy_alpha_epsilon", "true")]
+        {
+            assert_eq!(value(&with, name), Some(expected));
+            assert_eq!(value(&without, name), None);
+        }
     }
 
     #[test]

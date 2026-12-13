@@ -48,4 +48,16 @@ O mixer do jogo (`sub_826592F0`) espera o decodificador XMA entregar as amostras
 
 Um hook no fim desse laço (`src/superman_returns_hooks.cpp`, em `0x826595B8`) consulta `rust/src/mixer.rs`: depois de 10 ms sem amostras, o mixer segue sem aquele som e volta a usá-lo assim que ele tiver dados. As ocorrências aparecem no log com `--log.level=debug`.
 
+### Threads em espera ativa
+
+No console, cada thread do jogo tinha um núcleo só para ela, e por isso elas esperam perguntando sem parar se já está na hora do próximo quadro. No PC isso mantinha cinco núcleos a 100%. `rust/src/pacing.rs` faz a thread dormir cerca de 0,5 ms entre uma pergunta e outra, menos que um passo do relógio do jogo (1 ms).
+
+Medido na primeira rua da cidade, com o Superman parado, num i5-12450HX com RTX 3050 6GB Laptop:
+
+| | Antes | Depois |
+|---|---|---|
+| CPU usada | 5,70 núcleos | 0,76 núcleo |
+| FPS médio / mínimo | 29,93 / 27,96 | 30,00 / 29,94 |
+| Pior quadro | 72,3 ms | 42,2 ms |
+
 Os testes da camada Rust rodam com `cargo test` dentro de `rust/`.

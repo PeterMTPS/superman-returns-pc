@@ -46,7 +46,8 @@ rexglue_setup_target(superman_returns)
 target_link_libraries(superman_returns PRIVATE superman_returns_common "${RUST_LIB}")
 add_dependencies(superman_returns superman_port)
 if (WIN32)
-  target_link_libraries(superman_returns PRIVATE ntdll userenv ws2_32 dbghelp synchronization)
+  target_link_libraries(superman_returns PRIVATE dxgi ntdll userenv ws2_32 dbghelp
+                        synchronization)
 endif ()
 
 if (WIN32)
