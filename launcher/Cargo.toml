@@ -1,0 +1,32 @@
+[package]
+name = "superman_launcher"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Installs and starts the PC port of Superman Returns from the player's own disc image"
+
+[[bin]]
+name = "SupermanReturnsLauncher"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+flate2 = "1.1.11"
+rfd = { version = "0.18", default-features = false }
+sha2 = "0.11.3"
+tar = "0.4.46"
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_SystemInformation"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+zstd = { version = "0.14.5", default-features = false }
+
+[build-dependencies]
+flate2 = "1.1.11"
+winresource = "0.1.34"
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

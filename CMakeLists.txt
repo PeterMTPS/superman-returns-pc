@@ -22,19 +22,26 @@ set(SUPERMANRETURNS_HOST_SOURCES src/superman_returns_hooks.cpp)
 add_library(superman_returns_common OBJECT ${SUPERMANRETURNS_HOST_SOURCES})
 rexglue_setup_host_library(superman_returns_common)
 
-# The Rust layer (rust/), a static library that the C++ shims in src/ call.
-find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" "$ENV{HOME}/.cargo/bin" REQUIRED)
-set(RUST_LIB "${CMAKE_BINARY_DIR}/rust/release/superman_port.lib")
-file(GLOB RUST_INPUTS CONFIGURE_DEPENDS rust/Cargo.toml rust/src/*.rs)
-add_custom_command(
-  OUTPUT "${RUST_LIB}"
-  COMMAND "${CARGO}" build --release --offline --quiet --lib
-          --target-dir "${CMAKE_BINARY_DIR}/rust"
-  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/rust"
-  DEPENDS ${RUST_INPUTS}
-  COMMENT "Building the Rust layer"
-  VERBATIM)
-add_custom_target(superman_port DEPENDS "${RUST_LIB}")
+# The Rust layer (rust/), a static library that the C++ shims in src/ call. The launcher passes it
+# already compiled, so that players do not need cargo.
+set(SR_PORT_LIB "" CACHE FILEPATH "Compiled Rust layer, empty to build it with cargo")
+if (SR_PORT_LIB)
+  set(RUST_LIB "${SR_PORT_LIB}")
+  add_custom_target(superman_port)
+else ()
+  find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" "$ENV{HOME}/.cargo/bin" REQUIRED)
+  set(RUST_LIB "${CMAKE_BINARY_DIR}/rust/release/superman_port.lib")
+  file(GLOB RUST_INPUTS CONFIGURE_DEPENDS rust/Cargo.toml rust/src/*.rs)
+  add_custom_command(
+    OUTPUT "${RUST_LIB}"
+    COMMAND "${CARGO}" build --release --offline --quiet --lib
+            --target-dir "${CMAKE_BINARY_DIR}/rust"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/rust"
+    DEPENDS ${RUST_INPUTS}
+    COMMENT "Building the Rust layer"
+    VERBATIM)
+  add_custom_target(superman_port DEPENDS "${RUST_LIB}")
+endif ()
 
 if (WIN32)
   add_executable(superman_returns WIN32 src/main.cpp res/icon.rc)

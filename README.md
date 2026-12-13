@@ -10,16 +10,16 @@ Port não oficial de Superman Returns (Xbox 360) para Windows, com a camada do p
 
 Em desenvolvimento. O começo do jogo funciona (cidade, voo, HUD e vídeos) a 30 FPS, o limite original, numa RTX 3050 6GB Laptop. O resto ainda não foi testado.
 
-## Compilar
+## Instalar
 
-Requisitos: Windows 10/11 x64, Python 3, Rust (`x86_64-pc-windows-msvc`), Visual Studio Build Tools com C++ e Windows SDK.
+O launcher, em `launcher/`, monta o jogo a partir da sua ISO: copia os arquivos, baixa o Clang e o ReXGlue (386 MB), traduz, compila e abre o jogo. Ocupa uns 3 GB.
 
-1. Extraia o [ReXGlue SDK 0.14.0 win-amd64](https://github.com/rexglue/rexglue-sdk/releases/tag/v0.14.0) em `.tools/rexglue-sdk/`.
-2. Extraia o [Clang 23.1.2 x86_64 windows-msvc](https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.2) em `.tools/llvm/`.
-3. Extraia o jogo da sua ISO: `python tools/extract_iso.py "caminho\do\jogo.iso"`
-4. Compile: `build.cmd`
+Requisitos: Windows 10/11 x64 e [Rust](https://rustup.rs). Se faltarem as ferramentas de C++ da Microsoft, o launcher oferece a instalação.
 
-O jogo fica em `out/build/win-amd64/Release/superman_returns.exe`.
+```
+cd launcher
+cargo run --release
+```
 
 ## Controles
 
