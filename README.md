@@ -2,6 +2,8 @@
 
 Port nativo da versão Xbox 360 de Superman Returns (title `454107ED`) para Windows, feito por recompilação estática com o [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) 0.14.0. O código PowerPC do `default.xex` vira C++ e é compilado como um `.exe` x64.
 
+O código próprio do port é escrito em **Rust** (`rust/`): correções, escolha da placa de vídeo, ritmo das threads e áudio. O C++ em `src/` só liga essa camada ao SDK. O jogo recompilado também é C++, mas é gerado na sua máquina e não entra no repositório.
+
 **O repositório não contém nenhum arquivo do jogo nem código gerado a partir dele.** Você precisa da sua própria cópia.
 
 ## Estado

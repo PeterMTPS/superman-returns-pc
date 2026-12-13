@@ -2,3 +2,7 @@
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 *.sh text eol=lf
+
+# Test and build scripts are not part of the port, so GitHub leaves them out of the language bar.
+tools/** -linguist-detectable
+build.cmd -linguist-detectable
