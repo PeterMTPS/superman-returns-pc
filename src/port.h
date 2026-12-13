@@ -8,7 +8,6 @@ extern "C" {
 using SRSettingSink = void (*)(void* user, const char* name, size_t name_len, const char* value,
                                size_t value_len);
 void sr_default_settings(SRSettingSink sink, void* user);
-int32_t sr_patch_graphics_driver();
 struct SRFrameReport {
   float fps;
   float worst_ms;

@@ -40,9 +40,9 @@ O executável fica em `out/build/win-amd64/Release/superman_returns.exe`.
 
 ### Cena 3D preta
 
-O jogo desenha primeiro só a profundidade e depois pinta apenas os pixels com profundidade igual. Para isso dar certo no PC, o driver precisa converter a profundidade para a precisão do console (`gpu.xenos.depth_float24_convert_in_pixel_shader`). O shader que o ReXGlue 0.14.0 usa nessa conversão foi compilado com 17 interpoladores antes de `SV_Position`, mas o vertex shader desses desenhos não exporta nenhum. O Direct3D 12 recusa o pipeline, o passo de profundidade não desenha nada e a cena inteira é descartada.
+O driver do ReXGlue cria os pipelines gráficos em segundo plano e, enquanto um pipeline não fica pronto, pula os desenhos que dependem dele. Quando isso acontece na entrada da cidade, a cena 3D fica preta até o jogo fechar, embora o HUD, os menus e as legendas apareçam. O port desliga esse modo (`gpu.xenos.async_shader_compilation=false`): cada pipeline é criado antes do desenho e vai para um cache, que é carregado na abertura do jogo a partir da segunda vez.
 
-`rust/src/driver_patch.rs` troca esse shader na memória, depois que o driver carrega e antes de o jogo começar. O substituto está em `rust/shaders/float24_truncate_ps.hlsl`.
+O executável também aceita caminhos longos (`res/superman_returns.manifest`). Sem isso o cache não abre quando o caminho passa de 260 caracteres.
 
 ### Crash na thread de áudio
 
@@ -54,12 +54,13 @@ Um hook no fim desse laço (`src/superman_returns_hooks.cpp`, em `0x826595B8`) c
 
 No console, cada thread do jogo tinha um núcleo só para ela, e por isso elas esperam perguntando sem parar se já está na hora do próximo quadro. No PC isso mantinha cinco núcleos a 100%. `rust/src/pacing.rs` faz a thread dormir cerca de 0,5 ms entre uma pergunta e outra, menos que um passo do relógio do jogo (1 ms).
 
-Medido na primeira rua da cidade, com o Superman parado, num i5-12450HX com RTX 3050 6GB Laptop:
+Medido num i5-12450HX com RTX 3050 6GB Laptop. A tela de título mostra um voo em 3D pela cidade que não depende do jogador, e por isso serve de comparação:
 
 | | Antes | Depois |
 |---|---|---|
-| CPU usada | 5,70 núcleos | 0,76 núcleo |
-| FPS médio / mínimo | 29,93 / 27,96 | 30,00 / 29,94 |
-| Pior quadro | 72,3 ms | 42,2 ms |
+| CPU na tela de título | 5,70 núcleos | 0,76 núcleo |
+| CPU durante o jogo | 5,65 núcleos | 1,06 núcleo |
+| FPS médio / mínimo na tela de título | 29,93 / 27,96 | 30,00 / 29,94 |
+| Pior quadro na tela de título | 72,3 ms | 42,2 ms |
 
 Os testes da camada Rust rodam com `cargo test` dentro de `rust/`.

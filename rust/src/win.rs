@@ -3,7 +3,6 @@
 
 use std::ffi::c_void;
 
-pub const PAGE_READWRITE: u32 = 0x04;
 pub const DXGI_ADAPTER_FLAG_SOFTWARE: u32 = 2;
 
 #[repr(C)]
@@ -26,17 +25,7 @@ pub struct DxgiAdapterDesc1 {
     pub flags: u32,
 }
 
-#[link(name = "kernel32")]
-extern "system" {
-    pub fn GetModuleHandleW(name: *const u16) -> *mut u8;
-    pub fn VirtualProtect(address: *mut c_void, size: usize, new: u32, old: *mut u32) -> i32;
-}
-
 #[link(name = "dxgi")]
 extern "system" {
     pub fn CreateDXGIFactory1(iid: *const Guid, out: *mut *mut c_void) -> i32;
-}
-
-pub fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(Some(0)).collect()
 }

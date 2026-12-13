@@ -14,10 +14,9 @@ pub fn defaults(nvidia: Option<&Adapter>, game_root: Option<PathBuf>) -> Vec<Set
     set("hid.mnk_mode", "true");
     set("hid.mnk_mouse", "true");
 
-    // The game draws depth first and then shades only the pixels with an equal depth. Without the
-    // conversion both passes keep different precision and the whole 3D scene is rejected (black).
-    // It needs the shader of `driver_patch` too.
-    set("gpu.xenos.depth_float24_convert_in_pixel_shader", "true");
+    // Off, because the driver skips every draw whose pipeline another thread is still creating. When
+    // that happens on the way into the city, the 3D scene stays black until the game closes.
+    set("gpu.xenos.async_shader_compilation", "false");
     // Render target views instead of rasterizer ordered views, which are far slower.
     set("gpu.d3d12.render_target_path", "rtv");
 
@@ -59,10 +58,10 @@ mod tests {
     }
 
     #[test]
-    fn every_card_gets_the_depth_fix() {
+    fn no_card_skips_draws() {
         for card in [None, Some(&CARD)] {
             let list = defaults(card, None);
-            assert_eq!(value(&list, "gpu.xenos.depth_float24_convert_in_pixel_shader"), Some("true"));
+            assert_eq!(value(&list, "gpu.xenos.async_shader_compilation"), Some("false"));
             assert_eq!(value(&list, "title.game_root"), None);
         }
     }

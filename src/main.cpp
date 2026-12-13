@@ -31,23 +31,6 @@ class SupermanReturnsApp : public rex::app::TitleApp {
         &settings);
     return rex::Ok();
   }
-
-  // The driver is loaded and the game has not started, so no pipeline exists yet.
-  rex::Result<void> OnInit() override {
-    REX_TRY_VOID(TitleApp::OnInit());
-    switch (sr_patch_graphics_driver()) {
-      case 0:
-        REXLOG_INFO("Direct3D 12 driver: depth only shader fixed");
-        break;
-      case 2:
-        REXLOG_WARN("Direct3D 12 driver: the defective depth shader was not found, so this SDK "
-                    "version may not need the fix");
-        break;
-      default:
-        break;
-    }
-    return rex::Ok();
-  }
 };
 
 REX_TITLE_APP(SupermanReturnsApp)

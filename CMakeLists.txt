@@ -25,7 +25,7 @@ rexglue_setup_host_library(superman_returns_common)
 # The Rust layer (rust/), a static library that the C++ shims in src/ call.
 find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" "$ENV{HOME}/.cargo/bin" REQUIRED)
 set(RUST_LIB "${CMAKE_BINARY_DIR}/rust/release/superman_port.lib")
-file(GLOB RUST_INPUTS CONFIGURE_DEPENDS rust/Cargo.toml rust/src/*.rs rust/shaders/*)
+file(GLOB RUST_INPUTS CONFIGURE_DEPENDS rust/Cargo.toml rust/src/*.rs)
 add_custom_command(
   OUTPUT "${RUST_LIB}"
   COMMAND "${CARGO}" build --release --offline --quiet --lib
