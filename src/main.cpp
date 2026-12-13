@@ -1,52 +1,51 @@
 // Superman Returns (Xbox 360, title 454107ED) - native PC port.
+//
+// The SDK is C++, so this file only connects it to the Rust layer in rust/.
 
-#include <filesystem>
+#include <string_view>
 
 #include <rex/app/title_app.h>
-#include <rex/hid/input_system.h>
-#include <rex/kernel/title_paths.h>
-#include <rex/ui/ui_system.h>
-
-#include <windows.h>
+#include <rex/logging/log_category.h>
+#include <rex/settings_registry.h>
 
 #include "generated/default/superman_returns_init.h"
-
-namespace {
-
-// The folder with default.xex: game/ next to the executable, or in a parent folder when the
-// program runs from the build tree.
-std::filesystem::path FindGameRoot() {
-  wchar_t exe[32768];
-  const DWORD length = GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(std::size(exe)));
-  std::filesystem::path folder = std::filesystem::path(exe, exe + length).parent_path();
-  for (int depth = 0; depth < 6 && !folder.empty(); ++depth) {
-    std::error_code ec;
-    if (std::filesystem::exists(folder / "game" / "default.xex", ec)) {
-      return folder / "game";
-    }
-    if (folder == folder.parent_path()) break;
-    folder = folder.parent_path();
-  }
-  return {};
-}
-
-}  // namespace
+#include "port.h"
 
 class SupermanReturnsApp : public rex::app::TitleApp {
  public:
   SupermanReturnsApp() : TitleApp("superman_returns", kPPCImageConfig) {}
 
  protected:
-  // Title layer defaults. The config file, the environment and the command line override them.
+  // Title layer: the config file, the environment and the command line override these values.
   rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {
     REX_TRY_VOID(TitleApp::OnConfigure(settings));
-    if (const auto root = FindGameRoot(); !root.empty()) {
-      REX_TRY_VOID(GetTitleRuntime().GetTitlePaths().game_root.Set(root));
+    sr_default_settings(
+        [](void* user, const char* name, size_t name_len, const char* value, size_t value_len) {
+          const std::string_view key(name, name_len);
+          auto set = static_cast<rex::SettingsRegistry*>(user)->SetText(
+              rex::SettingLayer::kTitle, key, std::string_view(value, value_len));
+          if (!set) {
+            REXLOG_ERROR("port setting {} refused: {}", key, set.error().GetDescription());
+          }
+        },
+        &settings);
+    return rex::Ok();
+  }
+
+  // The driver is loaded and the game has not started, so no pipeline exists yet.
+  rex::Result<void> OnInit() override {
+    REX_TRY_VOID(TitleApp::OnInit());
+    switch (sr_patch_graphics_driver()) {
+      case 0:
+        REXLOG_INFO("Direct3D 12 driver: depth only shader fixed");
+        break;
+      case 2:
+        REXLOG_WARN("Direct3D 12 driver: the defective depth shader was not found, so this SDK "
+                    "version may not need the fix");
+        break;
+      default:
+        break;
     }
-    REX_TRY_VOID(GetUI().GetSettings().title.Set("Superman Returns"));
-    auto& input = GetInput().GetSettings();
-    REX_TRY_VOID(input.mnk_mode.Set(true));
-    REX_TRY_VOID(input.mnk_mouse.Set(true));
     return rex::Ok();
   }
 };

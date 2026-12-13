@@ -6,3 +6,4 @@
 /userdata/
 *.iso
 *.xex
+/rust/target/

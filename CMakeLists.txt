@@ -22,6 +22,20 @@ set(SUPERMANRETURNS_HOST_SOURCES src/superman_returns_hooks.cpp)
 add_library(superman_returns_common OBJECT ${SUPERMANRETURNS_HOST_SOURCES})
 rexglue_setup_host_library(superman_returns_common)
 
+# The Rust layer (rust/), a static library that the C++ shims in src/ call.
+find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" "$ENV{HOME}/.cargo/bin" REQUIRED)
+set(RUST_LIB "${CMAKE_BINARY_DIR}/rust/release/superman_port.lib")
+file(GLOB RUST_INPUTS CONFIGURE_DEPENDS rust/Cargo.toml rust/src/*.rs rust/shaders/*)
+add_custom_command(
+  OUTPUT "${RUST_LIB}"
+  COMMAND "${CARGO}" build --release --offline --quiet --lib
+          --target-dir "${CMAKE_BINARY_DIR}/rust"
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/rust"
+  DEPENDS ${RUST_INPUTS}
+  COMMENT "Building the Rust layer"
+  VERBATIM)
+add_custom_target(superman_port DEPENDS "${RUST_LIB}")
+
 if (WIN32)
   add_executable(superman_returns WIN32 src/main.cpp)
 else ()
@@ -29,4 +43,19 @@ else ()
 endif ()
 
 rexglue_setup_target(superman_returns)
-target_link_libraries(superman_returns PRIVATE superman_returns_common)
+target_link_libraries(superman_returns PRIVATE superman_returns_common "${RUST_LIB}")
+add_dependencies(superman_returns superman_port)
+if (WIN32)
+  target_link_libraries(superman_returns PRIVATE ntdll userenv ws2_32 dbghelp synchronization)
+endif ()
+
+if (WIN32)
+  # The map turns the addresses of a crash report into guest functions (tools/dev/symbolize.py).
+  # The manifest allows paths over 260 characters, which the shader cache needs in deep folders.
+  target_link_options(superman_returns PRIVATE
+    "LINKER:/MAP:$<TARGET_FILE_DIR:superman_returns>/superman_returns.map"
+    "LINKER:/MANIFEST:EMBED"
+    "LINKER:/MANIFESTINPUT:${CMAKE_SOURCE_DIR}/res/superman_returns.manifest")
+  set_property(TARGET superman_returns APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_SOURCE_DIR}/res/superman_returns.manifest")
+endif ()

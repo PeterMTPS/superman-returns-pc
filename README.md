@@ -10,12 +10,12 @@ Em desenvolvimento.
 
 - [x] Gera e compila o executável nativo
 - [x] Abre, carrega os dados, mostra vídeos, HUD, minimapa e legendas
-- [ ] Cena 3D (aparece preta)
+- [x] Cena 3D: cidade, Superman, trânsito e voo, a 30 FPS estáveis (limite original do jogo) numa RTX 3050 6GB Laptop
 - [ ] Crash na thread de áudio durante a primeira cinemática
 
 ## Compilar
 
-Requisitos: Windows 10/11 x64, Python 3, Visual Studio Build Tools com C++ e Windows SDK.
+Requisitos: Windows 10/11 x64, Python 3, Rust (`x86_64-pc-windows-msvc`), Visual Studio Build Tools com C++ e Windows SDK.
 
 1. Extraia em `.tools/rexglue-sdk/` o [ReXGlue SDK 0.14.0 win-amd64](https://github.com/rexglue/rexglue-sdk/releases/tag/v0.14.0) (fica `.tools/rexglue-sdk/win-amd64/bin/rexglue.exe`).
 2. Extraia em `.tools/llvm/` o [Clang 23.1.2 x86_64 windows-msvc](https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.2) (fica `.tools/llvm/clang+llvm-23.1.2-x86_64-pc-windows-msvc/bin/clang++.exe`).
@@ -29,6 +29,17 @@ O executável fica em `out/build/win-amd64/Release/superman_returns.exe`.
 | Caminho | Conteúdo |
 | --- | --- |
 | `superman_returns_manifest.toml` | Configuração da recompilação |
-| `src/` | Código próprio do port: inicialização e correções |
+| `rust/` | Camada própria do port, em Rust: padrões, perfil da GPU e correções |
+| `src/` | Cola em C++ entre o SDK, o jogo recompilado e a camada Rust |
 | `tools/` | Extrator da ISO e teste automatizado |
 | `generated/`, `game/`, `.tools/`, `out/`, `logs/` | Só na sua máquina, ignorados pelo Git |
+
+## Correções
+
+### Cena 3D preta
+
+O jogo desenha primeiro só a profundidade e depois pinta apenas os pixels com profundidade igual. Para isso dar certo no PC, o driver precisa converter a profundidade para a precisão do console (`gpu.xenos.depth_float24_convert_in_pixel_shader`). O shader que o ReXGlue 0.14.0 usa nessa conversão foi compilado com 17 interpoladores antes de `SV_Position`, mas o vertex shader desses desenhos não exporta nenhum. O Direct3D 12 recusa o pipeline, o passo de profundidade não desenha nada e a cena inteira é descartada.
+
+`rust/src/driver_patch.rs` troca esse shader na memória, depois que o driver carrega e antes de o jogo começar. O substituto está em `rust/shaders/float24_truncate_ps.hlsl`.
+
+Os testes da camada Rust rodam com `cargo test` dentro de `rust/`.
