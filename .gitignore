@@ -1,0 +1,8 @@
+/.tools/
+/game/
+/generated/
+/out/
+/logs/
+/userdata/
+*.iso
+*.xex
