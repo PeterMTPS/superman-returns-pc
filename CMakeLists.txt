@@ -37,7 +37,9 @@ add_custom_command(
 add_custom_target(superman_port DEPENDS "${RUST_LIB}")
 
 if (WIN32)
-  add_executable(superman_returns WIN32 src/main.cpp)
+  add_executable(superman_returns WIN32 src/main.cpp res/icon.rc)
+  set_property(SOURCE res/icon.rc APPEND PROPERTY OBJECT_DEPENDS
+    "${CMAKE_SOURCE_DIR}/res/icon.ico")
 else ()
   add_executable(superman_returns src/main.cpp)
 endif ()

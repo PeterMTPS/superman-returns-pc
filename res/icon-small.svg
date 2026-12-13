@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1a45"/>
+      <stop offset=".55" stop-color="#1f56b8"/>
+      <stop offset="1" stop-color="#4b8fe0"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset="1" stop-color="#f79a2b"/>
+    </linearGradient>
+    <linearGradient id="cape" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f03a35"/>
+      <stop offset="1" stop-color="#a80f1c"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="16" y="16" width="480" height="480" rx="108"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <circle cx="262" cy="250" r="196" fill="url(#sun)"/>
+    <g transform="translate(256 256) scale(1.2) translate(-246 -240)">
+    <!-- cape -->
+    <path fill="url(#cape)" d="M352 150C286 132 196 150 138 206c-30 29-58 40-94 40 22 22 40 28 62 28-14 24-34 42-60 54 46 10 92 2 128-22 4 22 0 40-10 60 74-28 138-88 190-166z"/>
+    <path fill="#7d0a15" opacity=".55" d="M330 168C250 190 190 236 174 306c4 22 0 40-10 60 74-28 138-88 190-166z"/>
+    <!-- legs and boots -->
+    <path fill="#173f97" d="M262 246l44 40-92 98-28-24z"/>
+    <path fill="#c5182a" d="M212 322l30 30-82 88c-10 8-24 0-18-14z"/>
+    <!-- torso -->
+    <path fill="#2560cf" d="M318 148c26-6 58 18 58 48-14 46-44 78-80 100l-42-40c14-44 34-82 64-108z"/>
+    <path fill="#f6b92f" d="M262 238l50 46-12 12-48-44z"/>
+    <!-- raised arm -->
+    <path stroke="#2560cf" stroke-width="40" stroke-linecap="round" fill="none" d="M352 178L412 106"/>
+    <circle cx="423" cy="93" r="21" fill="#f0bd94"/>
+    <!-- head -->
+    <circle cx="326" cy="128" r="31" fill="#f0bd94"/>
+    <path fill="#16162a" d="M298 142c-12-34 10-56 34-52 14 2 24 10 26 22-22-4-38 4-44 18-4 8-8 12-16 12z"/>
+    </g>
+  </g>
+</svg>
