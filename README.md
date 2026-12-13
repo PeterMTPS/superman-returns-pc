@@ -12,14 +12,12 @@ Em desenvolvimento. O começo do jogo funciona (cidade, voo, HUD e vídeos) a 30
 
 ## Instalar
 
-O launcher, em `launcher/`, monta o jogo a partir da sua ISO: copia os arquivos, baixa o Clang e o ReXGlue (386 MB), traduz, compila e abre o jogo. Ocupa uns 3 GB.
+1. Baixe o [SupermanReturnsLauncher.exe](https://github.com/PeterMTPS/superman-returns-pc/releases/latest/download/SupermanReturnsLauncher.exe) e abra.
+2. Escolha a sua ISO e clique em **Instalar**.
 
-Requisitos: Windows 10/11 x64 e [Rust](https://rustup.rs). Se faltarem as ferramentas de C++ da Microsoft, o launcher oferece a instalação.
+O launcher copia os arquivos da ISO, baixa o Clang e o ReXGlue (386 MB), compila e abre o jogo. Ocupa uns 3 GB. Se faltarem as ferramentas de C++ da Microsoft, ele oferece a instalação. Requer Windows 10/11 x64.
 
-```
-cd launcher
-cargo run --release
-```
+Para compilar o próprio launcher, com [Rust](https://rustup.rs): `cargo run --release` em `launcher/`.
 
 ## Controles
 
