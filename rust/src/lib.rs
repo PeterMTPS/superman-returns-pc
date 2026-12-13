@@ -1,6 +1,7 @@
 //! The port's own layer. The recompiled game and the ReXGlue runtime are C++, and call this crate
 //! through the C functions below (declared in `src/port.h`).
 
+mod frame_rate;
 mod frame_stats;
 mod gpu;
 mod mixer;
@@ -9,6 +10,7 @@ mod settings;
 mod win;
 
 use std::ffi::{c_char, c_void};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
@@ -29,6 +31,25 @@ pub extern "C" fn sr_default_settings(sink: SettingSink, user: *mut c_void) {
     for (name, value) in settings::defaults(gpu::nvidia(&adapters), settings::find_game_root()) {
         sink(user, name.as_ptr().cast(), name.len(), value.as_ptr().cast(), value.len());
     }
+}
+
+static FPS: AtomicU8 = AtomicU8::new(30);
+
+/// The frame rate that `sr_set_thread_rates` gives to the game.
+#[no_mangle]
+pub extern "C" fn sr_set_frame_rate(fps: u8) {
+    FPS.store(fps, Ordering::Relaxed);
+}
+
+/// Changes the table with the rates of the game threads, before the game starts them. Returns false
+/// when the table is not the expected one.
+///
+/// # Safety
+/// `table` must have 12 writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sr_set_thread_rates(table: *mut u8) -> bool {
+    let table = &mut *table.cast::<[u8; frame_rate::TABLE_LEN]>();
+    frame_rate::set(table, FPS.load(Ordering::Relaxed))
 }
 
 /// Counts one frame presented by the game. Returns true once per interval, with `report` filled.

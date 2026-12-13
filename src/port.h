@@ -8,6 +8,8 @@ extern "C" {
 using SRSettingSink = void (*)(void* user, const char* name, size_t name_len, const char* value,
                                size_t value_len);
 void sr_default_settings(SRSettingSink sink, void* user);
+void sr_set_frame_rate(uint8_t fps);
+bool sr_set_thread_rates(uint8_t* table);
 struct SRFrameReport {
   float fps;
   float worst_ms;

@@ -8,6 +8,16 @@
 #include "generated/default/superman_returns_funcs.h"
 #include "port.h"
 
+// Starts the core, render, simulation and sound threads. See rust/src/frame_rate.rs.
+REX_EXTERN(__imp__sub_8218CFE8);
+REX_HOOK_RAW(sub_8218CFE8) {
+  auto rates = REX_GUEST_MEMORY()->GetWritableSpan(0x82911888, 12);
+  if (!rates || !sr_set_thread_rates(reinterpret_cast<uint8_t*>(rates->data()))) {
+    REXLOG_ERROR("port.fps has no effect: the table with the thread rates is not the expected one");
+  }
+  __imp__sub_8218CFE8(ctx, base);
+}
+
 // D3DDevice_Swap: the only caller of VdSwap, so it runs once per presented frame.
 REX_EXTERN(__imp__sub_82112050);
 REX_HOOK_RAW(sub_82112050) {
