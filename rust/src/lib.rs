@@ -4,10 +4,13 @@
 mod driver_patch;
 mod frame_stats;
 mod gpu;
+mod mixer;
 mod settings;
 mod win;
 
 use std::ffi::{c_char, c_void};
+use std::sync::{LazyLock, Mutex};
+use std::time::Instant;
 
 /// Receives one default setting as UTF-8 text, not null terminated.
 pub type SettingSink = extern "C" fn(
@@ -39,4 +42,38 @@ pub extern "C" fn sr_patch_graphics_driver() -> i32 {
 #[no_mangle]
 pub extern "C" fn sr_frame_presented() -> u32 {
     frame_stats::tick()
+}
+
+static MIXER: LazyLock<Mutex<mixer::Mixer>> = LazyLock::new(Default::default);
+
+/// `stream` is short of samples. Returns a `mixer::Action`.
+#[no_mangle]
+pub extern "C" fn sr_mixer_stream_short(stream: u32) -> i32 {
+    let action = MIXER.lock().unwrap_or_else(|e| e.into_inner()).short(stream, Instant::now());
+    if action == mixer::Action::Retry {
+        std::thread::yield_now();
+    }
+    action as i32
+}
+
+/// `stream` got its samples. Returns how many mixer passes went without it.
+#[no_mangle]
+pub extern "C" fn sr_mixer_stream_delivered(stream: u32) -> u32 {
+    MIXER.lock().unwrap_or_else(|e| e.into_inner()).delivered(stream)
+}
+
+/// Writes a description of an XMA context to `out`, without a null terminator. Returns its length.
+///
+/// # Safety
+/// `context` must have 64 readable bytes and `out` must have `capacity` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sr_describe_xma_context(
+    context: *const u8,
+    out: *mut c_char,
+    capacity: usize,
+) -> usize {
+    let text = mixer::describe(&*context.cast::<[u8; 64]>());
+    let length = text.len().min(capacity);
+    std::ptr::copy_nonoverlapping(text.as_ptr(), out.cast(), length);
+    length
 }

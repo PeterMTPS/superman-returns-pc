@@ -10,8 +10,8 @@ Em desenvolvimento.
 
 - [x] Gera e compila o executável nativo
 - [x] Abre, carrega os dados, mostra vídeos, HUD, minimapa e legendas
-- [x] Cena 3D: cidade, Superman, trânsito e voo, a 30 FPS estáveis (limite original do jogo) numa RTX 3050 6GB Laptop
-- [ ] Crash na thread de áudio durante a primeira cinemática
+- [x] Cena 3D: cidade, Superman, trânsito e voo. Média de 29,3 FPS em 4 minutos de jogo (o limite original é 30) numa RTX 3050 6GB Laptop
+- [x] Crash na thread de áudio durante a primeira cinemática
 
 ## Compilar
 
@@ -41,5 +41,11 @@ O executável fica em `out/build/win-amd64/Release/superman_returns.exe`.
 O jogo desenha primeiro só a profundidade e depois pinta apenas os pixels com profundidade igual. Para isso dar certo no PC, o driver precisa converter a profundidade para a precisão do console (`gpu.xenos.depth_float24_convert_in_pixel_shader`). O shader que o ReXGlue 0.14.0 usa nessa conversão foi compilado com 17 interpoladores antes de `SV_Position`, mas o vertex shader desses desenhos não exporta nenhum. O Direct3D 12 recusa o pipeline, o passo de profundidade não desenha nada e a cena inteira é descartada.
 
 `rust/src/driver_patch.rs` troca esse shader na memória, depois que o driver carrega e antes de o jogo começar. O substituto está em `rust/shaders/float24_truncate_ps.hlsl`.
+
+### Crash na thread de áudio
+
+O mixer do jogo (`sub_826592F0`) espera o decodificador XMA entregar as amostras de cada som sem limite de tempo. Quando um som fica sem dados de entrada, a espera não acaba, a fila de comandos de áudio de 1 MB deixa de ser esvaziada e o jogo escreve além do fim dela.
+
+Um hook no fim desse laço (`src/superman_returns_hooks.cpp`, em `0x826595B8`) consulta `rust/src/mixer.rs`: depois de 10 ms sem amostras, o mixer segue sem aquele som e volta a usá-lo assim que ele tiver dados. As ocorrências aparecem no log com `--log.level=debug`.
 
 Os testes da camada Rust rodam com `cargo test` dentro de `rust/`.
