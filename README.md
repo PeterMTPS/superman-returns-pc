@@ -21,4 +21,6 @@ Para compilar o próprio launcher, com [Rust](https://rustup.rs): `cargo run --r
 
 ## Controles
 
-Controle de Xbox, ou teclado e mouse: WASD anda, mouse move a câmera, Espaço = A, Backspace = B, L = X, P = Y, Q e E = gatilhos, Enter = Start.
+Controle de Xbox, ou teclado e mouse: WASD anda, mouse move a câmera, P (Y) decola e pousa, L (X) ataca, 3 (RB) é a supervelocidade e E (RT) usa o poder. As outras: Espaço = A, Backspace = B, Q = LT, 1 = LB, Enter = Start.
+
+Num jogo novo, o tutorial libera os golpes e os poderes aos poucos.
